@@ -118,11 +118,11 @@
 .eq-char {
   position: absolute;
   top: 0;
-  left: 88px;
+  left: 102px;
   height: 100%;
-  width: 108px;
+  width: 118px;
   object-fit: cover;
-  object-position: top center;
+  object-position: 18% top;
   pointer-events: none;
   z-index: 3;
   clip-path: polygon(16px 0%, 100% 0%, calc(100% - 16px) 100%, 0% 100%);
