@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import BgVideo from "./BgVideo";
-import char1 from "../assets/images/bars/bar-leader.webp";
-import char2 from "../assets/images/bars/bar-party-1.webp";
-import char3 from "../assets/images/bars/bar-party-2.webp";
+import char1 from "../assets/images/nameplates/makoto.webp";
+import char2 from "../assets/images/nameplates/junpei.webp";
+import char3 from "../assets/images/nameplates/yukari.webp";
 import { STREAMS } from "../data/streams";
 import profile from "../data/profile";
 import posterEquip from "../assets/images/posters/poster-equip.avif";
