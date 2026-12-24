@@ -1,6 +1,3 @@
-> [!NOTE]
-> **Under Development** — Repository files are being cleaned up and updated gradually one by one, so not all source files here reflect the latest production build yet. Check out the live site below for the full latest version.
-
 <div align="center">
 
 # PERSONA 3 RELOAD PORTFOLIO
