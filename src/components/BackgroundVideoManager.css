@@ -1,0 +1,63 @@
+.bgv-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  pointer-events: none;
+  background: #051348;
+}
+
+.bgv-slot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.bgv-slot.is-active {
+  z-index: 2;
+  opacity: 1;
+}
+
+.bgv-slot.is-staged {
+  /* Fully opaque behind the solid active slot so Chromium decodes & fires rVFC without visibility throttling */
+  z-index: 1;
+  opacity: 1;
+}
+
+.bgv-slot.is-idle {
+  z-index: 0;
+  opacity: 0;
+}
+
+.bgv-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 65% center;
+  pointer-events: none;
+}
+
+.bgv-poster-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 65% center;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+  .bgv-video,
+  .bgv-poster-fallback {
+    object-position: 20% center;
+  }
+}
