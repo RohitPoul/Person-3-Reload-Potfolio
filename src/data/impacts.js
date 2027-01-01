@@ -8,6 +8,7 @@ import sideproj1 from "../assets/images/impact/sideproj-1.webp";
 import sideproj2 from "../assets/images/impact/sideproj-2.webp";
 import socials1 from "../assets/images/impact/socials-1.webp";
 import socials2 from "../assets/images/impact/socials-2.webp";
+import { isImageReady, prepareImages } from "./imageCache";
 
 export const IMPACT_FRAMES = {
   about: {
@@ -42,22 +43,30 @@ export const IMPACT_FRAMES = {
   },
 };
 
-const decodedUrls = new Set();
+export function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+export function areImpactFramesReady(variant) {
+  const entry = IMPACT_FRAMES[variant];
+  if (!entry) return false;
+  return isImageReady(entry.f1) && isImageReady(entry.f2);
+}
 
 /**
- * Preload & GPU-decode both sakuga impact frames on hover so page-enter cuts fire with 0ms lag.
+ * Preload & GPU-decode both sakuga impact frames.
+ * Resolves to true only when both f1 and f2 are decoded and usable.
+ * Skips downloads completely when reduced motion is enabled.
  */
 export function preloadImpact(variant) {
+  if (prefersReducedMotion()) return Promise.resolve(false);
   const entry = IMPACT_FRAMES[variant];
-  if (!entry) return;
-  for (const url of [entry.f1, entry.f2]) {
-    if (!url || decodedUrls.has(url)) continue;
-    decodedUrls.add(url);
-    const img = new Image();
-    img.decoding = "async";
-    img.src = url;
-    if (typeof img.decode === "function") {
-      img.decode().catch(() => {});
-    }
-  }
+  if (!entry) return Promise.resolve(false);
+  return prepareImages([entry.f1, entry.f2]).then((results) =>
+    results.length === 2 && results.every((r) => r.ok)
+  );
 }
