@@ -1,37 +1,22 @@
 import { memo, useEffect, useRef } from "react";
+import {
+  MAX_FATAL_RETRIES,
+  loadHls,
+  prefersNativeHls,
+  warmHlsLibrary,
+} from "../utils/hlsLoader";
 
-let hlsModulePromise = null;
-function loadHls() {
-  if (!hlsModulePromise) {
-    hlsModulePromise = import("hls.js/dist/hls.light.min.mjs").then((m) => m.default || m);
-  }
-  return hlsModulePromise;
-}
-
-const prefetchedStreams = new Set();
+export { warmHlsLibrary };
 
 /**
- * Low-priority prefetch of ONLY the manifest + init + first 2s chunk (~300 KB)
- * when hovering a menu item so destination 1080p playback starts instantaneously.
+ * Standalone 1080p CMAF fMP4 HLS background video player.
+ * The primary app uses BackgroundVideoManager (double-buffered persistent slots);
+ * this component remains available for standalone routes or custom forks.
  */
-export function prefetchStream(streamUrl) {
-  if (!streamUrl || prefetchedStreams.has(streamUrl)) return;
-  prefetchedStreams.add(streamUrl);
-  const base = streamUrl.slice(0, streamUrl.lastIndexOf("/") + 1);
-  for (const rel of ["index.m3u8", "init.mp4", "seg_000.m4s"]) {
-    fetch(base + rel, { priority: "low" }).catch(() => {});
-  }
-}
-
-/**
- * 1080p Native-FPS CMAF fMP4 HLS background video player.
- * - Uses native OS HLS on Safari (0 KB JS) and lightweight hls.light (Worker-parsed) elsewhere.
- * - Only downloads 2-second chunks as needed (maxBufferLength: 6s) instead of dumping whole MP4s.
- * - Keeps downloaded chunks in MSE back-buffer for glitch-free seamless looping.
- * - Cleanly pauses/resumes on tab visibility changes to prevent catch-up frame bursts.
- */
-const BgVideo = memo(function BgVideo({ src, poster }) {
+const BgVideo = memo(function BgVideo({ src, poster, onFirstFrame }) {
   const videoRef = useRef(null);
+  const firstFrameCbRef = useRef(onFirstFrame);
+  firstFrameCbRef.current = onFirstFrame;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -39,10 +24,37 @@ const BgVideo = memo(function BgVideo({ src, poster }) {
 
     let hls = null;
     let cancelled = false;
+    let frameReported = false;
+    let rvfcHandle = null;
+    let fatalRetries = 0;
+
+    const reportFirstFrame = () => {
+      if (cancelled || frameReported) return;
+      frameReported = true;
+      firstFrameCbRef.current?.();
+    };
+
+    const hasRvfc = typeof video.requestVideoFrameCallback === "function";
+
+    const onPlayingFallback = () => {
+      if (!hasRvfc && video.readyState >= 2) {
+        requestAnimationFrame(reportFirstFrame);
+      }
+    };
 
     const tryPlay = () => {
       if (cancelled || document.hidden) return;
-      video.play().catch(() => {});
+      if (!frameReported && hasRvfc && rvfcHandle === null) {
+        // Register requestVideoFrameCallback BEFORE calling play()
+        rvfcHandle = video.requestVideoFrameCallback(() => {
+          rvfcHandle = null;
+          reportFirstFrame();
+        });
+      }
+      const p = video.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {});
+      }
     };
 
     const onVisibility = () => {
@@ -52,12 +64,19 @@ const BgVideo = memo(function BgVideo({ src, poster }) {
         tryPlay();
       }
     };
+
+    if (!hasRvfc) {
+      video.addEventListener("playing", onPlayingFallback);
+    }
     document.addEventListener("visibilitychange", onVisibility);
 
     const isHls = src.endsWith(".m3u8");
-    if (isHls && video.canPlayType("application/vnd.apple.mpegurl")) {
+    const useNative = isHls && prefersNativeHls();
+    const onNativeMeta = () => tryPlay();
+
+    if (useNative) {
       video.src = src;
-      video.addEventListener("loadedmetadata", tryPlay, { once: true });
+      video.addEventListener("loadedmetadata", onNativeMeta, { once: true });
       tryPlay();
     } else if (isHls) {
       loadHls()
@@ -81,11 +100,26 @@ const BgVideo = memo(function BgVideo({ src, poster }) {
           hls.attachMedia(video);
           hls.on(Hls.Events.MANIFEST_PARSED, tryPlay);
           hls.on(Hls.Events.ERROR, (_, data) => {
-            if (!data.fatal) return;
+            if (!data.fatal || cancelled) return;
+            const status = data.response?.code;
+            const isTerminalHttp = typeof status === "number" && status >= 400 && status < 500;
+            const isManifestFatal =
+              data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
+              data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT ||
+              data.details === Hls.ErrorDetails.MANIFEST_PARSING_ERROR;
+            fatalRetries += 1;
+            if (isTerminalHttp || isManifestFatal || fatalRetries > MAX_FATAL_RETRIES) {
+              hls?.destroy();
+              hls = null;
+              return;
+            }
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
               hls.startLoad();
             } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
               hls.recoverMediaError();
+            } else {
+              hls.destroy();
+              hls = null;
             }
           });
         })
@@ -97,6 +131,14 @@ const BgVideo = memo(function BgVideo({ src, poster }) {
 
     return () => {
       cancelled = true;
+      if (rvfcHandle !== null && typeof video.cancelVideoFrameCallback === "function") {
+        video.cancelVideoFrameCallback(rvfcHandle);
+        rvfcHandle = null;
+      }
+      if (!hasRvfc) {
+        video.removeEventListener("playing", onPlayingFallback);
+      }
+      video.removeEventListener("loadedmetadata", onNativeMeta);
       document.removeEventListener("visibilitychange", onVisibility);
       if (hls) {
         hls.destroy();
@@ -112,7 +154,6 @@ const BgVideo = memo(function BgVideo({ src, poster }) {
     <video
       ref={videoRef}
       poster={poster}
-      autoPlay
       loop
       muted
       playsInline
