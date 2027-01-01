@@ -1,0 +1,145 @@
+/* Native OS hardware cursor (0 ms input latency, native monitor refresh rate, exact 32px CSS scale + HiDPI) */
+@media (hover: hover) and (pointer: fine) {
+  html,
+  body {
+    cursor: url("../assets/images/ui/cursor-default.png") 2 2, auto;
+    cursor: image-set(
+      url("../assets/images/ui/cursor-default.png") 1x,
+      url("../assets/images/ui/cursor-default-hidpi.png") 1.5x
+    ) 2 2, auto;
+  }
+
+  a,
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="slider"],
+  .p3-row,
+  .sc-bar,
+  .sc-bar *,
+  .sc-dim,
+  .eq-bar,
+  .eq-bar *,
+  .p3m-walkman,
+  .p3m-walkman *,
+  .clickable {
+    cursor: url("../assets/images/ui/cursor-pointer.png") 2 2, pointer !important;
+    cursor: image-set(
+      url("../assets/images/ui/cursor-pointer.png") 1x,
+      url("../assets/images/ui/cursor-pointer-hidpi.png") 1.5x
+    ) 2 2, pointer !important;
+  }
+}
+
+/* Lightweight pooled click effect layer (zero pointermove listeners) */
+.p3-click-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 39999;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.p3-click-fx {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform;
+}
+
+.p3-click-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border: 1.75px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.48);
+  opacity: 0;
+  transform: rotate(45deg) scale(0.28);
+}
+
+.p3-click-tick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 2px;
+  margin-left: -3px;
+  margin-top: -1px;
+  background: #ff233d;
+  box-shadow: 0 0 0 0.75px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transform: rotate(var(--tick-deg)) translate3d(8px, 0, 0) scaleX(0.8);
+}
+
+.p3-click-fx.is-firing {
+  opacity: 1;
+}
+
+.p3-click-fx.is-firing .p3-click-ring {
+  animation: p3-click-ring-pop 230ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.p3-click-fx.is-firing.is-hit .p3-click-ring {
+  border-color: #ffffff;
+  animation: p3-click-ring-pop-hit 245ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.p3-click-fx.is-firing .p3-click-tick {
+  animation: p3-click-tick-pop 215ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+@keyframes p3-click-ring-pop {
+  0% {
+    opacity: 0.9;
+    transform: rotate(45deg) scale(0.25);
+  }
+  55% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(45deg) scale(1.06);
+  }
+}
+
+@keyframes p3-click-ring-pop-hit {
+  0% {
+    opacity: 0.95;
+    transform: rotate(45deg) scale(0.28);
+  }
+  55% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(45deg) scale(1.22);
+  }
+}
+
+@keyframes p3-click-tick-pop {
+  0% {
+    opacity: 0.95;
+    transform: rotate(var(--tick-deg)) translate3d(8px, 0, 0) scaleX(1);
+  }
+  50% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--tick-deg)) translate3d(21px, 0, 0) scaleX(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p3-click-fx {
+    display: none;
+  }
+}
